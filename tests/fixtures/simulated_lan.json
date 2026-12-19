@@ -1,0 +1,51 @@
+[
+  {
+    "ip_address": "192.168.1.1",
+    "mac_address": "50:c7:bf:10:00:01",
+    "interface": "eth0",
+    "response_time_ms": 1.2
+  },
+  {
+    "ip_address": "192.168.1.2",
+    "mac_address": "00:1b:d5:20:00:02",
+    "interface": "eth0",
+    "response_time_ms": 1.8
+  },
+  {
+    "ip_address": "192.168.1.10",
+    "mac_address": "00:1b:21:30:00:10",
+    "interface": "eth0",
+    "response_time_ms": 0.9
+  },
+  {
+    "ip_address": "192.168.1.20",
+    "mac_address": "dc:a6:32:40:00:20",
+    "interface": "eth0",
+    "response_time_ms": 2.4
+  },
+  {
+    "ip_address": "192.168.1.31",
+    "mac_address": "24:0a:c4:50:00:31",
+    "interface": "eth0",
+    "response_time_ms": 6.7
+  },
+  {
+    "ip_address": "192.168.1.32",
+    "mac_address": "ec:62:60:50:00:32",
+    "interface": "eth0",
+    "response_time_ms": 8.1
+  },
+  {
+    "ip_address": "192.168.1.85",
+    "mac_address": "da:a1:19:88:77:66",
+    "interface": "eth0",
+    "response_time_ms": 14.3
+  },
+  {
+    "ip_address": "10.0.50.10",
+    "mac_address": "b8:27:eb:99:00:10",
+    "interface": "eth0",
+    "response_time_ms": 3.0
+  }
+]
+
