@@ -14,8 +14,21 @@ NetWatch is the first standalone service under the **Pi-NOC** platform. Its desi
    - **Vendor lookup**: Offline IEEE OUI lookup from `app/discovery/data/oui.json` (skipped for randomized MACs).
    - **Hostname resolution**: Async timeout-bounded reverse DNS (`socket.gethostbyaddr` wrapped in `asyncio.wait_for` + `asyncio.to_thread`) so unresponsive DNS servers cannot stall scans.
 
+## Milestone 2 - Monitoring Engine
+
+Discovery and monitoring are strictly decoupled: availability probing operates on an existing list of `MonitorTarget(mac_address, ip_address)` records without re-running Layer-2 ARP discovery.
+
+### Components
+1. **Probe Abstraction (`app/monitoring/base.py`)**: `MonitoringService` depends only on `ProbeProvider.probe(target)`.
+   - `SimulatedProbeProvider` (`app/monitoring/simulated.py`): Supports scripted per-MAC latency, loss, outage, and recovery sequences for deterministic testing.
+   - `IcmpProbeProvider` (`app/monitoring/icmp.py`): Native asynchronous ICMP Echo probing via `icmplib.async_ping`, avoiding per-ping subprocess or Scapy overhead.
+2. **Hysteresis State Machine (`app/monitoring/state.py`)**: Keyed by normalized MAC address (`UNKNOWN`, `ONLINE`, `DEGRADED`, `OFFLINE`). Requires `offline_threshold` (default: 3) consecutive failed checks before transitioning a device to `OFFLINE` so transient Wi-Fi or ESP32 packet drops do not trigger false alerts. Flags reachable devices as `DEGRADED` when packet loss or average RTT crosses configurable thresholds.
+3. **Bounded Concurrency & Scheduler (`app/monitoring/service.py`, `scheduler.py`)**:
+   - `MonitoringService` bounds concurrent probes using `asyncio.Semaphore(max_concurrency)`.
+   - `MonitoringScheduler` runs periodic cycles inside a managed `asyncio.Task` driven by an `asyncio.Event` stop signal for clean, orphan-free shutdown and transient error isolation.
+
 ### Deployment Networking Constraint
-Layer-2 ARP frames cannot traverse Docker bridge NAT. When running `ArpDiscoveryProvider` inside Docker on bare-metal Linux or Raspberry Pi, the container requires:
+Layer-2 ARP discovery and raw ICMP probing cannot reach the physical LAN through standard Docker bridge NAT. On bare-metal Linux or Raspberry Pi, run the container with:
 - `network_mode: host`
 - Linux capability `CAP_NET_RAW` (avoiding full `privileged: true`)
 
