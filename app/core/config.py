@@ -1,3 +1,6 @@
+import os
+from typing import Literal, Self
+
 from pydantic import BaseModel, Field
 
 
@@ -49,4 +52,45 @@ class MonitoringConfig(BaseModel):
         le=500,
         description="Maximum simultaneous probe coroutines.",
     )
+
+
+class AppConfig(BaseModel):
+    """Top-level runtime configuration for the NetWatch FastAPI service."""
+
+    database_url: str = Field(default="sqlite:///data/netwatch.db")
+    discovery_mode: Literal["simulated", "arp"] = Field(default="simulated")
+    monitoring_mode: Literal["simulated", "icmp"] = Field(default="simulated")
+    simulated_fixture_path: str = Field(default="tests/fixtures/simulated_lan.json")
+    arp_interface: str | None = Field(default=None)
+    enable_scheduler: bool = Field(default=True)
+    discovery: DiscoveryConfig = Field(default_factory=DiscoveryConfig)
+    monitoring: MonitoringConfig = Field(default_factory=MonitoringConfig)
+
+    @classmethod
+    def from_env(cls) -> Self:
+        """Build runtime configuration from NETWATCH_* environment variables."""
+        discovery_mode = os.getenv("NETWATCH_DISCOVERY_MODE", "simulated").lower()
+        monitoring_mode = os.getenv("NETWATCH_MONITORING_MODE", "simulated").lower()
+        enable_scheduler = os.getenv("NETWATCH_ENABLE_SCHEDULER", "true").lower() in {
+            "1",
+            "true",
+            "yes",
+        }
+        return cls(
+            database_url=os.getenv("NETWATCH_DB_URL", "sqlite:///data/netwatch.db"),
+            discovery_mode="arp" if discovery_mode == "arp" else "simulated",
+            monitoring_mode="icmp" if monitoring_mode == "icmp" else "simulated",
+            simulated_fixture_path=os.getenv(
+                "NETWATCH_FIXTURE_PATH",
+                "tests/fixtures/simulated_lan.json",
+            ),
+            arp_interface=os.getenv("NETWATCH_ARP_INTERFACE") or None,
+            enable_scheduler=enable_scheduler,
+            discovery=DiscoveryConfig(
+                default_subnet=os.getenv("NETWATCH_SUBNET", "192.168.1.0/24"),
+            ),
+            monitoring=MonitoringConfig(
+                interval_seconds=float(os.getenv("NETWATCH_MONITOR_INTERVAL", "30.0")),
+            ),
+        )
 

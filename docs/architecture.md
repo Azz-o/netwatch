@@ -27,6 +27,20 @@ Discovery and monitoring are strictly decoupled: availability probing operates o
    - `MonitoringService` bounds concurrent probes using `asyncio.Semaphore(max_concurrency)`.
    - `MonitoringScheduler` runs periodic cycles inside a managed `asyncio.Task` driven by an `asyncio.Event` stop signal for clean, orphan-free shutdown and transient error isolation.
 
+## Milestone 3 - Persistence, Analytics, Events & REST API
+
+### Database Layer (`app/database/`)
+- **SQLite WAL Mode**: `create_db_engine()` configures `PRAGMA journal_mode=WAL`, `synchronous=NORMAL`, `foreign_keys=ON`, and `busy_timeout=5000` on every connection so background monitoring writes do not block concurrent API reads.
+- **Schema**: `devices` (PK: `mac_address`), `check_results` (time-series probes with `CASCADE` delete), `events` (structured audit log with `SET NULL` on device deletion), and `settings` (key-value runtime configuration).
+
+### Events & Analytics (`app/events/`, `app/analytics/`)
+- `EventManager` records typed events (`device_discovered`, `device_ip_changed`, `device_online`, `device_degraded`, `device_offline`, `monitoring_error`) with severities (`info`, `warning`, `critical`).
+- `AnalyticsService` computes network overview KPIs, worst-first device availability rankings, and chronological latency time-series for charting.
+
+### FastAPI REST Layer (`app/api/`, `app/main.py`)
+- `create_app()` manages `NetWatchRuntime` and `MonitoringScheduler` via FastAPI `lifespan`, offloading scheduler SQLite I/O through `asyncio.to_thread()`.
+- Full OpenAPI documentation is served automatically at `/docs`.
+
 ### Deployment Networking Constraint
 Layer-2 ARP discovery and raw ICMP probing cannot reach the physical LAN through standard Docker bridge NAT. On bare-metal Linux or Raspberry Pi, run the container with:
 - `network_mode: host`
