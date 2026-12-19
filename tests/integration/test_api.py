@@ -19,12 +19,18 @@ def _make_test_config(tmp_path: Path, *, enable_scheduler: bool = False) -> AppC
 
 
 class TestNetWatchApi:
-    def test_health_root_and_openapi_schema(self, tmp_path: Path) -> None:
+    def test_dashboard_static_assets_health_and_openapi(self, tmp_path: Path) -> None:
         app = create_app(_make_test_config(tmp_path))
         with TestClient(app) as client:
             root_resp = client.get("/")
             assert root_resp.status_code == 200
-            assert root_resp.json()["service"] == "NetWatch"
+            assert "text/html" in root_resp.headers["content-type"]
+            assert "NetWatch" in root_resp.text
+
+            css_resp = client.get("/static/styles.css")
+            assert css_resp.status_code == 200
+            js_resp = client.get("/static/app.js")
+            assert js_resp.status_code == 200
 
             health_resp = client.get("/api/health")
             assert health_resp.status_code == 200

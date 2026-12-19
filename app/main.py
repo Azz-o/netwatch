@@ -1,11 +1,16 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.dependencies import build_runtime
 from app.api.routes import router as api_router
 from app.core.config import AppConfig
+
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
 
 def create_app(config: AppConfig | None = None) -> FastAPI:
@@ -30,19 +35,27 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
             "Self-hosted network discovery, availability monitoring, analytics, "
             "and event management - Pi-NOC Project 01."
         ),
-        version="0.3.0",
+        version="0.4.0",
         lifespan=lifespan,
     )
     application.include_router(api_router)
 
-    @application.get("/", tags=["root"])
-    def root() -> dict[str, str]:
-        return {
-            "service": "NetWatch",
-            "version": "0.3.0",
-            "docs": "/docs",
-            "health": "/api/health",
-        }
+    if FRONTEND_DIR.is_dir():
+        application.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
+
+    @application.get("/", include_in_schema=False, response_model=None)
+    def serve_dashboard() -> FileResponse | JSONResponse:
+        index_file = FRONTEND_DIR / "index.html"
+        if index_file.is_file():
+            return FileResponse(index_file)
+        return JSONResponse(
+            {
+                "service": "NetWatch",
+                "version": "0.4.0",
+                "docs": "/docs",
+                "health": "/api/health",
+            }
+        )
 
     return application
 
