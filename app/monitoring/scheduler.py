@@ -1,11 +1,14 @@
 import asyncio
 import inspect
+import logging
 from collections.abc import Awaitable, Callable, Sequence
 from types import TracebackType
 from typing import Self
 
 from app.monitoring.models import MonitorTarget
 from app.monitoring.service import MonitoringCycleResult, MonitoringService
+
+logger = logging.getLogger(__name__)
 
 TargetSupplier = Callable[
     [],
@@ -15,7 +18,7 @@ CycleCallback = Callable[[MonitoringCycleResult], Awaitable[None] | None]
 
 
 class MonitoringScheduler:
-    """Runs MonitoringService cycles on a configurable interval without blocking the event loop."""
+    """Runs MonitoringService cycles on a configurable interval."""
 
     def __init__(
         self,
@@ -60,7 +63,7 @@ class MonitoringScheduler:
         return self._last_error
 
     def update_interval(self, interval_seconds: float) -> None:
-        """Hot-reload the cycle interval and wake the sleep timer immediately."""
+        """Hot-reload the cycle interval and wake the sleep timer."""
         if interval_seconds <= 0:
             raise ValueError("interval_seconds must be greater than zero.")
         self._interval_seconds = interval_seconds
@@ -75,15 +78,15 @@ class MonitoringScheduler:
     async def run_once(self) -> MonitoringCycleResult:
         targets = await self._resolve_targets()
         result = await self._service.check_targets(targets)
-        self._cycles_completed += 1
-        self._last_result = result
-        self._last_error = None
 
         if self._on_cycle is not None:
             callback_result = self._on_cycle(result)
             if inspect.isawaitable(callback_result):
                 await callback_result
 
+        self._cycles_completed += 1
+        self._last_result = result
+        self._last_error = None
         return result
 
     async def _wait_for_next_cycle(self) -> None:
@@ -113,21 +116,25 @@ class MonitoringScheduler:
                 await self.run_once()
             except asyncio.CancelledError:
                 raise
-            except (OSError, RuntimeError, TimeoutError, ValueError) as exc:
-                self._last_error = str(exc)
+            except Exception as exc:
+                self._last_error = f"{type(exc).__name__}: {exc}"
+                logger.exception("Monitoring scheduler cycle failed")
 
             await self._wait_for_next_cycle()
 
     async def start(self) -> None:
-        """Start the background monitoring loop (idempotent if already running)."""
+        """Start the background monitoring loop (idempotent)."""
         if self.is_running:
             return
         self._stop_event.clear()
         self._wake_event.clear()
-        self._task = asyncio.create_task(self._loop(), name="netwatch-monitoring-scheduler")
+        self._task = asyncio.create_task(
+            self._loop(),
+            name="netwatch-monitoring-scheduler",
+        )
 
     async def stop(self) -> None:
-        """Signal shutdown and await clean task termination with zero orphaned tasks."""
+        """Signal shutdown and await clean task termination."""
         if self._task is None:
             return
         self._stop_event.set()

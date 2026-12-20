@@ -37,7 +37,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
             "Self-hosted network discovery, availability monitoring, analytics, "
             "and event management - Pi-NOC Project 01."
         ),
-        version="1.2.1",
+        version="1.2.2",
         lifespan=lifespan,
     )
     application.include_router(api_router)
@@ -53,7 +53,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         return JSONResponse(
             {
                 "service": "NetWatch",
-                "version": "1.2.1",
+                "version": "1.2.2",
                 "docs": "/docs",
                 "health": "/api/health",
             }

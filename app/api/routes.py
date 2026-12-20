@@ -48,9 +48,13 @@ def _parse_mac_or_400(mac_address: str) -> str:
 def get_health(runtime: RuntimeDep) -> HealthResponse:
     monitoring_error = runtime.scheduler.last_error
     discovery_error = runtime.discovery_scheduler.last_error
-    health_status = "degraded" if (monitoring_error or discovery_error) else "ok"
+    schedulers_stopped = runtime.config.enable_scheduler and (
+        not runtime.scheduler.is_running
+        or not runtime.discovery_scheduler.is_running
+    )
+    is_degraded = bool(monitoring_error or discovery_error or schedulers_stopped)
     return HealthResponse(
-        status=health_status,
+        status="degraded" if is_degraded else "ok",
         discovery_mode=runtime.config.discovery_mode,
         monitoring_mode=runtime.config.monitoring_mode,
         scheduler_running=runtime.scheduler.is_running,

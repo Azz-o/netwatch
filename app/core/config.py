@@ -79,10 +79,10 @@ class AppConfig(BaseModel):
         return {
             "subnet": self.discovery.default_subnet,
             "discovery_interval_seconds": str(
-                max(1, int(round(self.discovery.interval_seconds)))
+                max(1, round(self.discovery.interval_seconds))
             ),
             "monitoring_interval_seconds": str(
-                max(1, int(round(self.monitoring.interval_seconds)))
+                max(1, round(self.monitoring.interval_seconds))
             ),
             "offline_threshold": str(self.monitoring.offline_threshold),
             "degraded_latency_ms": str(self.monitoring.degraded_latency_ms),
