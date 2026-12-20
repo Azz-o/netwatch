@@ -27,6 +27,7 @@ class DeviceAvailabilityReport(BaseModel):
     custom_name: str | None = None
     vendor: str | None = None
     status: str
+    last_probe_method: str | None = None
     total_checks: int
     successful_checks: int
     availability_pct: float | None = None
@@ -37,6 +38,7 @@ class DeviceAvailabilityReport(BaseModel):
 class LatencyPoint(BaseModel):
     checked_at: datetime
     is_reachable: bool
+    probe_method: str = "icmp"
     avg_rtt_ms: float | None = None
     packet_loss_pct: float = Field(ge=0.0, le=100.0)
 
@@ -134,6 +136,7 @@ class AnalyticsService:
                     custom_name=device.custom_name,
                     vendor=device.vendor,
                     status=device.status,
+                    last_probe_method=device.last_probe_method,
                     total_checks=total,
                     successful_checks=success,
                     availability_pct=avail,
@@ -178,6 +181,7 @@ class AnalyticsService:
                     else row.checked_at.replace(tzinfo=UTC)
                 ),
                 is_reachable=row.is_reachable,
+                probe_method=row.probe_method,
                 avg_rtt_ms=row.avg_rtt_ms,
                 packet_loss_pct=row.packet_loss_pct,
             )

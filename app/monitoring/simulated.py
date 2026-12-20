@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from app.discovery.models import normalize_mac
 from app.monitoring.base import ProbeProvider
-from app.monitoring.models import MonitorTarget, ProbeResult
+from app.monitoring.models import MonitorTarget, ProbeMethod, ProbeResult
 
 
 @dataclass(frozen=True)
@@ -15,6 +15,7 @@ class SimulatedOutcome:
     avg_rtt_ms: float | None = 2.0
     packet_loss_pct: float = 0.0
     packets_sent: int = 3
+    probe_method: ProbeMethod = ProbeMethod.SIMULATED
     error: str | None = None
 
 
@@ -62,6 +63,7 @@ class SimulatedProbeProvider(ProbeProvider):
                 target_mac=target.mac_address,
                 target_ip=target.ip_address,
                 is_reachable=False,
+                probe_method=outcome.probe_method,
                 packets_sent=packets_sent,
                 packets_received=0,
                 packet_loss_pct=100.0,
@@ -80,6 +82,7 @@ class SimulatedProbeProvider(ProbeProvider):
             target_mac=target.mac_address,
             target_ip=target.ip_address,
             is_reachable=True,
+            probe_method=outcome.probe_method,
             packets_sent=packets_sent,
             packets_received=min(packets_received, packets_sent),
             packet_loss_pct=outcome.packet_loss_pct,

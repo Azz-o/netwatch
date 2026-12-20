@@ -33,6 +33,7 @@ class DeviceORM(Base):
     status: Mapped[str] = mapped_column(String(16), default="unknown", nullable=False, index=True)
     consecutive_failures: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     last_rtt_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    last_probe_method: Mapped[str | None] = mapped_column(String(16), nullable=True)
     source: Mapped[str] = mapped_column(String(32), default="unknown", nullable=False)
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -45,7 +46,7 @@ class DeviceORM(Base):
 
 
 class CheckResultORM(Base):
-    """Time-series ICMP probe record for availability and latency analytics."""
+    """Time-series reachability probe record for availability and latency analytics."""
 
     __tablename__ = "check_results"
     __table_args__ = (Index("ix_check_results_mac_checked", "device_mac", "checked_at"),)
@@ -58,6 +59,7 @@ class CheckResultORM(Base):
     )
     ip_address: Mapped[str] = mapped_column(String(45), nullable=False)
     is_reachable: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    probe_method: Mapped[str] = mapped_column(String(16), default="icmp", nullable=False)
     packets_sent: Mapped[int] = mapped_column(Integer, nullable=False)
     packets_received: Mapped[int] = mapped_column(Integer, nullable=False)
     packet_loss_pct: Mapped[float] = mapped_column(Float, nullable=False)

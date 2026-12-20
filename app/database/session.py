@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import Engine, create_engine, event
+from sqlalchemy import Engine, create_engine, event, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -46,9 +46,34 @@ def create_session_factory(engine: Engine) -> sessionmaker[Session]:
     return sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
 
 
+def _apply_sqlite_migrations(engine: Engine) -> None:
+    """Apply idempotent column additions so existing v1.0/v1.1 SQLite volumes upgrade safely."""
+    if engine.dialect.name != "sqlite":
+        return
+
+    with engine.begin() as conn:
+        device_cols = {
+            row[1] for row in conn.execute(text("PRAGMA table_info(devices)")).fetchall()
+        }
+        if device_cols and "last_probe_method" not in device_cols:
+            conn.execute(text("ALTER TABLE devices ADD COLUMN last_probe_method VARCHAR(16)"))
+
+        check_cols = {
+            row[1] for row in conn.execute(text("PRAGMA table_info(check_results)")).fetchall()
+        }
+        if check_cols and "probe_method" not in check_cols:
+            conn.execute(
+                text(
+                    "ALTER TABLE check_results "
+                    "ADD COLUMN probe_method VARCHAR(16) NOT NULL DEFAULT 'icmp'"
+                )
+            )
+
+
 def init_db(engine: Engine) -> None:
-    """Create all database tables deterministically if they do not exist."""
+    """Create all database tables deterministically and apply idempotent migrations."""
     import app.database.models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
+    _apply_sqlite_migrations(engine)
 

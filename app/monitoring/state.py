@@ -3,6 +3,7 @@ from app.discovery.models import normalize_mac
 from app.monitoring.models import (
     DeviceMonitorState,
     DeviceStatus,
+    ProbeMethod,
     ProbeResult,
     StatusTransition,
 )
@@ -40,10 +41,17 @@ class StateTracker:
             probe.avg_rtt_ms is not None
             and probe.avg_rtt_ms >= self._config.degraded_latency_ms
         ):
+            metric = (
+                "ARP response time"
+                if probe.probe_method == ProbeMethod.ARP
+                else "latency"
+            )
             return (
                 DeviceStatus.DEGRADED,
-                f"High latency ({probe.avg_rtt_ms:.1f} ms)",
+                f"High {metric} ({probe.avg_rtt_ms:.1f} ms)",
             )
+        if probe.probe_method == ProbeMethod.ARP:
+            return (DeviceStatus.ONLINE, "Device responded via Layer-2 ARP fallback")
         return (DeviceStatus.ONLINE, "Device responded normally")
 
     def record(self, probe: ProbeResult) -> StatusTransition | None:
@@ -59,6 +67,7 @@ class StateTracker:
         previous_status = state.status
         state.ip_address = probe.target_ip
         state.last_checked_at = probe.checked_at
+        state.last_probe_method = probe.probe_method
         state.total_checks += 1
 
         if probe.is_reachable:
@@ -69,7 +78,11 @@ class StateTracker:
             state.last_rtt_ms = probe.avg_rtt_ms
             new_status, reason = self._classify_reachable(probe)
             if previous_status == DeviceStatus.OFFLINE and new_status == DeviceStatus.ONLINE:
-                reason = "Device came back online"
+                reason = (
+                    "Device came back online (Layer-2 ARP fallback)"
+                    if probe.probe_method == ProbeMethod.ARP
+                    else "Device came back online"
+                )
         else:
             state.consecutive_failures += 1
             state.consecutive_successes = 0

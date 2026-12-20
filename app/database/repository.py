@@ -116,6 +116,11 @@ class NetWatchRepository:
                 device.status = state.status.value
                 device.consecutive_failures = state.consecutive_failures
                 device.last_rtt_ms = state.last_rtt_ms
+                device.last_probe_method = (
+                    state.last_probe_method.value
+                    if state.last_probe_method is not None
+                    else probe.probe_method.value
+                )
                 device.last_checked_at = state.last_checked_at
                 if state.last_seen_at is not None:
                     device.last_seen_at = state.last_seen_at
@@ -124,6 +129,7 @@ class NetWatchRepository:
                 device_mac=probe.target_mac,
                 ip_address=probe.target_ip,
                 is_reachable=probe.is_reachable,
+                probe_method=probe.probe_method.value,
                 packets_sent=probe.packets_sent,
                 packets_received=probe.packets_received,
                 packet_loss_pct=probe.packet_loss_pct,

@@ -16,6 +16,14 @@ class DeviceStatus(StrEnum):
     OFFLINE = "offline"
 
 
+class ProbeMethod(StrEnum):
+    """Protocol used to measure device reachability and response time."""
+
+    ICMP = "icmp"
+    ARP = "arp"
+    SIMULATED = "simulated"
+
+
 class MonitorTarget(BaseModel):
     """Lightweight target descriptor passed to the monitoring engine."""
 
@@ -37,11 +45,12 @@ class MonitorTarget(BaseModel):
 
 
 class ProbeResult(BaseModel):
-    """Outcome of a single ICMP reachability probe against one target."""
+    """Outcome of a single reachability probe against one target."""
 
     target_mac: str
     target_ip: str
     is_reachable: bool
+    probe_method: ProbeMethod = ProbeMethod.ICMP
     packets_sent: int = Field(ge=1)
     packets_received: int = Field(ge=0)
     packet_loss_pct: float = Field(ge=0.0, le=100.0)
@@ -76,6 +85,7 @@ class DeviceMonitorState(BaseModel):
     total_checks: int = 0
     successful_checks: int = 0
     last_rtt_ms: float | None = None
+    last_probe_method: ProbeMethod | None = None
     last_seen_at: datetime | None = None
     last_checked_at: datetime | None = None
 

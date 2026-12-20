@@ -31,6 +31,7 @@ class DeviceResponse(BaseModel):
     status: str
     consecutive_failures: int
     last_rtt_ms: float | None = None
+    last_probe_method: str | None = None
     source: str
     first_seen_at: datetime
     last_seen_at: datetime | None = None
@@ -53,6 +54,7 @@ class CheckResultResponse(BaseModel):
     device_mac: str
     ip_address: str
     is_reachable: bool
+    probe_method: str = "icmp"
     packets_sent: int
     packets_received: int
     packet_loss_pct: float

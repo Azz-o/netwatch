@@ -9,7 +9,7 @@ from scapy.layers.l2 import ARP, Ether
 from scapy.sendrecv import srp
 
 from app.monitoring.base import ProbeProvider
-from app.monitoring.models import MonitorTarget, ProbeResult
+from app.monitoring.models import MonitorTarget, ProbeMethod, ProbeResult
 
 PingRunner = Callable[[str, int, float, bool], Awaitable[Any]]
 ArpProbeRunner = Callable[[str, float, str | None], Awaitable[float | None]]
@@ -133,6 +133,7 @@ class IcmpProbeProvider(ProbeProvider):
                 target_mac=target.mac_address,
                 target_ip=target.ip_address,
                 is_reachable=False,
+                probe_method=ProbeMethod.ICMP,
                 packets_sent=self._ping_count,
                 packets_received=0,
                 packet_loss_pct=100.0,
@@ -143,6 +144,7 @@ class IcmpProbeProvider(ProbeProvider):
                 target_mac=target.mac_address,
                 target_ip=target.ip_address,
                 is_reachable=False,
+                probe_method=ProbeMethod.ICMP,
                 packets_sent=self._ping_count,
                 packets_received=0,
                 packet_loss_pct=100.0,
@@ -157,6 +159,7 @@ class IcmpProbeProvider(ProbeProvider):
                     target_mac=target.mac_address,
                     target_ip=target.ip_address,
                     is_reachable=True,
+                    probe_method=ProbeMethod.ARP,
                     packets_sent=1,
                     packets_received=1,
                     packet_loss_pct=0.0,
@@ -175,6 +178,7 @@ class IcmpProbeProvider(ProbeProvider):
             target_mac=target.mac_address,
             target_ip=target.ip_address,
             is_reachable=is_reachable,
+            probe_method=ProbeMethod.ICMP,
             packets_sent=packets_sent,
             packets_received=packets_received,
             packet_loss_pct=loss_pct,

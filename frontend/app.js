@@ -87,6 +87,18 @@
     return device.custom_name || device.hostname || device.ip_address;
   }
 
+  function formatProbeBadge(method) {
+    if (!method) return "";
+    const normalized = String(method).toLowerCase();
+    if (normalized === "arp") {
+      return ' <span class="badge warning" title="Measured via Layer-2 ARP fallback (not ICMP RTT)">ARP</span>';
+    }
+    if (normalized === "icmp") {
+      return ' <span class="badge neutral" title="Measured via ICMP Echo RTT">ICMP</span>';
+    }
+    return ' <span class="badge neutral" title="Simulated probe measurement">SIM</span>';
+  }
+
   function switchView(viewName) {
     state.activeView = viewName;
     document.getElementById("view-title").textContent = VIEW_TITLES[viewName] || "NetWatch";
@@ -117,7 +129,8 @@
       label.textContent = health.scheduler_running ? "Scheduler Active" : "Scheduler Paused";
       document.getElementById("provider-meta").textContent =
         `disc:${health.discovery_mode} | mon:${health.monitoring_mode}`;
-      document.getElementById("cycles-meta").textContent = `cycles: ${health.cycles_completed}`;
+      document.getElementById("cycles-meta").textContent =
+        `cycles: ${health.cycles_completed} | scans: ${health.discovery_scans_completed}`;
     } catch {
       dot.className = "status-dot offline";
       label.textContent = "API Unreachable";
@@ -156,11 +169,12 @@
         .map((r) => {
           const avail = r.availability_pct !== null ? `${r.availability_pct.toFixed(1)}%` : "No checks";
           const rtt = r.avg_rtt_ms !== null ? `${r.avg_rtt_ms.toFixed(1)} ms` : "-";
+          const metricLabel = r.last_probe_method === "arp" ? "Avg ARP resp" : "Avg ICMP RTT";
           return `
             <div class="list-row">
               <div class="list-row-main">
                 <span class="list-row-title">${escapeHtml(deviceDisplayName(r))} <span class="mono list-row-sub">(${escapeHtml(r.ip_address)})</span></span>
-                <span class="list-row-sub">${escapeHtml(r.vendor || "Unknown vendor")} | Avg RTT: ${escapeHtml(rtt)}</span>
+                <span class="list-row-sub">${escapeHtml(r.vendor || "Unknown vendor")} | ${escapeHtml(metricLabel)}: ${escapeHtml(rtt)}</span>
               </div>
               <div class="row-actions">
                 <span class="badge ${escapeHtml(r.status)}">${escapeHtml(avail)}</span>
@@ -247,7 +261,8 @@
           : d.is_randomized_mac
             ? '<span class="list-row-sub">Randomized MAC</span>'
             : '<span class="list-row-sub">Unknown</span>';
-        const rtt = d.last_rtt_ms !== null ? `${d.last_rtt_ms.toFixed(1)} ms` : "-";
+        const rttText = d.last_rtt_ms !== null ? `${d.last_rtt_ms.toFixed(1)} ms` : "-";
+        const methodBadge = d.last_rtt_ms !== null ? formatProbeBadge(d.last_probe_method) : "";
 
         return `
           <tr>
@@ -261,7 +276,7 @@
             <td class="mono">${escapeHtml(d.mac_address)}${macFlags}</td>
             <td>${namePart}</td>
             <td>${vendor}</td>
-            <td class="mono">${escapeHtml(rtt)}</td>
+            <td class="mono">${escapeHtml(rttText)}${methodBadge}</td>
             <td class="mono list-row-sub">${escapeHtml(formatTimestamp(d.last_seen_at))}</td>
             <td class="col-actions">
               <div class="row-actions">
@@ -304,7 +319,7 @@
   async function loadSelectedDeviceLatency() {
     const emptyEl = document.getElementById("latency-empty");
     if (!state.selectedDeviceMac) {
-      emptyEl.textContent = "Discover and monitor devices to view latency trends.";
+      emptyEl.textContent = "Discover and monitor devices to view response time trends.";
       emptyEl.classList.remove("hidden");
       if (state.latencyChart) {
         state.latencyChart.destroy();
@@ -335,34 +350,68 @@
 
     emptyEl.classList.add("hidden");
     const labels = points.map((p) => formatShortTime(p.checked_at));
-    const data = points.map((p) => (p.is_reachable ? p.avg_rtt_ms : null));
+    const icmpSeries = points.map((p) =>
+      p.is_reachable && p.probe_method !== "arp" ? p.avg_rtt_ms : null
+    );
+    const arpSeries = points.map((p) =>
+      p.is_reachable && p.probe_method === "arp" ? p.avg_rtt_ms : null
+    );
+
+    const hasIcmp = icmpSeries.some((v) => v !== null);
+    const hasArp = arpSeries.some((v) => v !== null);
+    const isSimulated = points.some((p) => p.probe_method === "simulated");
+
+    const datasets = [];
+    if (hasIcmp || !hasArp) {
+      datasets.push({
+        label: isSimulated ? "Simulated RTT (ms)" : "ICMP RTT (ms)",
+        data: icmpSeries,
+        borderColor: "#d94646",
+        backgroundColor: "rgba(217, 70, 70, 0.14)",
+        borderWidth: 2,
+        pointRadius: 3,
+        pointStyle: "circle",
+        tension: 0.25,
+        fill: true,
+        spanGaps: false,
+      });
+    }
+    if (hasArp) {
+      datasets.push({
+        label: "ARP Fallback Response (ms)",
+        data: arpSeries,
+        borderColor: "#e6a23c",
+        backgroundColor: "rgba(230, 162, 60, 0.14)",
+        borderWidth: 2,
+        borderDash: [5, 4],
+        pointRadius: 4,
+        pointStyle: "rectRot",
+        tension: 0.2,
+        fill: false,
+        spanGaps: false,
+      });
+    }
 
     const ctx = document.getElementById("latency-chart").getContext("2d");
     if (state.latencyChart) state.latencyChart.destroy();
 
     state.latencyChart = new Chart(ctx, {
       type: "line",
-      data: {
-        labels,
-        datasets: [
-          {
-            label: "Avg RTT (ms)",
-            data,
-            borderColor: "#d94646",
-            backgroundColor: "rgba(217, 70, 70, 0.14)",
-            borderWidth: 2,
-            pointRadius: 3,
-            tension: 0.25,
-            fill: true,
-            spanGaps: false,
-          },
-        ],
-      },
+      data: { labels, datasets },
       options: {
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
-          legend: { labels: { color: "#eceff4" } },
+          legend: { labels: { color: "#eceff4", usePointStyle: true } },
+          tooltip: {
+            callbacks: {
+              label: (context) => {
+                const value = context.parsed.y;
+                if (value === null || value === undefined) return "";
+                return `${context.dataset.label}: ${value.toFixed(2)} ms`;
+              },
+            },
+          },
         },
         scales: {
           x: {
@@ -642,7 +691,7 @@
           method: "PUT",
           body: JSON.stringify(payload),
         });
-        showToast("Settings updated.");
+        showToast("Settings updated and applied to runtime.");
       } catch (err) {
         showToast(`Invalid settings: ${err.message}`, "error");
       }
