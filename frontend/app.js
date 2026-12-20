@@ -160,7 +160,7 @@
             <div class="list-row">
               <div class="list-row-main">
                 <span class="list-row-title">${escapeHtml(deviceDisplayName(r))} <span class="mono list-row-sub">(${escapeHtml(r.ip_address)})</span></span>
-                <span class="list-row-sub">${escapeHtml(r.vendor || "Unknown vendor")} ú Avg RTT: ${escapeHtml(rtt)}</span>
+                <span class="list-row-sub">${escapeHtml(r.vendor || "Unknown vendor")} | Avg RTT: ${escapeHtml(rtt)}</span>
               </div>
               <div class="row-actions">
                 <span class="badge ${escapeHtml(r.status)}">${escapeHtml(avail)}</span>
@@ -468,7 +468,7 @@
           <div>
             <div>${escapeHtml(evt.message)}</div>
             <div class="list-row-sub mono">${escapeHtml(evt.event_type)}${
-              evt.device_mac ? ` ú ${escapeHtml(evt.device_mac)}` : ""
+              evt.device_mac ? ` | ${escapeHtml(evt.device_mac)}` : ""
             }</div>
           </div>
           <span class="list-row-sub mono">${escapeHtml(formatTimestamp(evt.created_at))}</span>
@@ -578,7 +578,7 @@
         if (!device) return;
         state.renameMac = mac;
         document.getElementById("rename-target-meta").textContent =
-          `${device.ip_address} ú ${device.mac_address}`;
+          `${device.ip_address} | ${device.mac_address}`;
         document.getElementById("rename-input").value = device.custom_name || "";
         document.getElementById("rename-dialog").showModal();
       } else if (action === "delete") {
