@@ -9,3 +9,4 @@ __pycache__/
 *.db-shm
 .vscode/
 .DS_Store
+data/

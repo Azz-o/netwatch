@@ -1,0 +1,28 @@
+services:
+  netwatch:
+    build:
+      context: .
+      target: prod
+    image: netwatch:latest
+    container_name: netwatch
+    restart: unless-stopped
+    network_mode: host
+    cap_add:
+      - NET_RAW
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NETWATCH_DISCOVERY_MODE: ${NETWATCH_DISCOVERY_MODE:-arp}
+      NETWATCH_MONITORING_MODE: ${NETWATCH_MONITORING_MODE:-icmp}
+      NETWATCH_SUBNET: ${NETWATCH_SUBNET:-192.168.1.0/24}
+      NETWATCH_ARP_INTERFACE: ${NETWATCH_ARP_INTERFACE:-}
+      NETWATCH_MONITOR_INTERVAL: ${NETWATCH_MONITOR_INTERVAL:-30}
+      NETWATCH_ENABLE_SCHEDULER: ${NETWATCH_ENABLE_SCHEDULER:-true}
+      NETWATCH_DB_URL: "sqlite:////app/data/netwatch.db"
+    volumes:
+      - netwatch_data:/app/data
+
+volumes:
+  netwatch_data:
+

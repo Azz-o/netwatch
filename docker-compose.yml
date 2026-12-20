@@ -1,11 +1,19 @@
 services:
   netwatch:
-    build: .
+    build:
+      context: .
+      target: dev
     container_name: netwatch-dev
     volumes:
       - .:/app
     ports:
       - "8000:8000"
+    environment:
+      NETWATCH_DISCOVERY_MODE: simulated
+      NETWATCH_MONITORING_MODE: simulated
+      NETWATCH_ENABLE_SCHEDULER: "true"
+      NETWATCH_DB_URL: "sqlite:///data/netwatch.db"
     cap_add:
       - NET_RAW
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
