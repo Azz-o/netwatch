@@ -13,7 +13,7 @@ from app.monitoring.simulated import SimulatedOutcome, SimulatedProbeProvider
 
 class TestProbeMethodSemantics:
     async def test_icmp_and_arp_fallback_tag_distinct_probe_methods(self) -> None:
-        target = MonitorTarget(mac_address="f4:4e:b4:2c:47:69", ip_address="192.168.1.176")
+        target = MonitorTarget(mac_address="f4:4e:b4:00:00:02", ip_address="192.168.1.176")
 
         async def alive_ping(*_args: object) -> SimpleNamespace:
             return SimpleNamespace(
@@ -62,7 +62,7 @@ class TestProbeMethodSemantics:
         init_db(engine)
         session_factory = create_session_factory(engine)
 
-        target = MonitorTarget(mac_address="f4:4e:b4:2c:47:69", ip_address="192.168.1.176")
+        target = MonitorTarget(mac_address="f4:4e:b4:00:00:02", ip_address="192.168.1.176")
         provider = SimulatedProbeProvider(
             scripts={
                 target.mac_address: [
@@ -128,13 +128,13 @@ class TestProbeMethodSemantics:
                 checked_at DATETIME
             );
             INSERT INTO devices (mac_address, ip_address, custom_name, status, last_rtt_ms)
-            VALUES ('d8:3a:dd:f2:65:8f', '192.168.1.135', 'Pi-NOC', 'online', 1.9);
+            VALUES ('d8:3a:dd:00:00:01', '192.168.1.135', 'Pi-NOC', 'online', 1.9);
             INSERT INTO check_results (
                 device_mac, ip_address, is_reachable, packets_sent,
                 packets_received, packet_loss_pct, avg_rtt_ms, checked_at
             )
             VALUES (
-                'd8:3a:dd:f2:65:8f', '192.168.1.135', 1, 3, 3, 0.0, 1.9,
+                'd8:3a:dd:00:00:01', '192.168.1.135', 1, 3, 3, 0.0, 1.9,
                 '2026-12-20 11:00:00+00:00'
             );
             """
@@ -147,12 +147,12 @@ class TestProbeMethodSemantics:
         session_factory = create_session_factory(engine)
 
         with session_factory() as session:
-            device = NetWatchRepository(session).get_device("d8:3a:dd:f2:65:8f")
+            device = NetWatchRepository(session).get_device("d8:3a:dd:00:00:01")
             assert device is not None
             assert device.custom_name == "Pi-NOC"
             assert device.last_probe_method is None
 
-            trend = AnalyticsService(session).get_latency_trend("d8:3a:dd:f2:65:8f")
+            trend = AnalyticsService(session).get_latency_trend("d8:3a:dd:00:00:01")
             assert len(trend) == 1
             assert trend[0].probe_method == "icmp"
             assert trend[0].avg_rtt_ms == 1.9

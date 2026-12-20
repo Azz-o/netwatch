@@ -27,7 +27,7 @@ class TestArpSelfDiscovery:
             assert iface == "eth0"
             return RawDiscoveredHost(
                 ip_address="192.168.1.135",
-                mac_address="d8:3a:dd:f2:65:8f",
+                mac_address="d8:3a:dd:00:00:01",
                 interface=iface,
                 response_time_ms=0.0,
             )
@@ -41,13 +41,13 @@ class TestArpSelfDiscovery:
 
         assert len(hosts) == 2
         macs = {host.mac_address for host in hosts}
-        assert macs == {"50:c7:bf:10:00:01", "d8:3a:dd:f2:65:8f"}
+        assert macs == {"50:c7:bf:10:00:01", "d8:3a:dd:00:00:01"}
 
     async def test_deduplicates_local_host_if_already_in_arp_replies(self) -> None:
         network = ipaddress.IPv4Network("192.168.1.0/24")
 
         def fake_sender(*_args: object) -> list[tuple[SimpleNamespace, SimpleNamespace]]:
-            return [_fake_arp_reply("192.168.1.135", "D8:3A:DD:F2:65:8F")]
+            return [_fake_arp_reply("192.168.1.135", "D8:3A:DD:00:00:01")]
 
         def fake_local_host(
             _net: ipaddress.IPv4Network,
@@ -55,7 +55,7 @@ class TestArpSelfDiscovery:
         ) -> RawDiscoveredHost | None:
             return RawDiscoveredHost(
                 ip_address="192.168.1.135",
-                mac_address="d8:3a:dd:f2:65:8f",
+                mac_address="d8:3a:dd:00:00:01",
                 response_time_ms=0.0,
             )
 
@@ -66,7 +66,7 @@ class TestArpSelfDiscovery:
         hosts = await provider.scan(network)
 
         assert len(hosts) == 1
-        assert hosts[0].mac_address == "d8:3a:dd:f2:65:8f"
+        assert hosts[0].mac_address == "d8:3a:dd:00:00:01"
 
     async def test_respects_include_self_false(self) -> None:
         network = ipaddress.IPv4Network("192.168.1.0/24")

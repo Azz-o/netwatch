@@ -105,7 +105,7 @@ class TestIcmpProbeProvider:
         )
         assert provider.name == "icmp+arp"
 
-        target = MonitorTarget(mac_address="f4:4e:b4:2c:47:69", ip_address="192.168.1.176")
+        target = MonitorTarget(mac_address="f4:4e:b4:00:00:02", ip_address="192.168.1.176")
         result = await provider.probe(target)
 
         assert arp_called_with == [("192.168.1.176", 1.0, "eth0")]
@@ -143,7 +143,7 @@ class TestIcmpProbeProvider:
             arp_calls += 1
             return None
 
-        target = MonitorTarget(mac_address="f4:4e:b4:2c:47:69", ip_address="192.168.1.176")
+        target = MonitorTarget(mac_address="f4:4e:b4:00:00:02", ip_address="192.168.1.176")
 
         alive_provider = IcmpProbeProvider(
             arp_fallback=True,
