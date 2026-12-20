@@ -74,6 +74,21 @@ class AppConfig(BaseModel):
     discovery: DiscoveryConfig = Field(default_factory=DiscoveryConfig)
     monitoring: MonitoringConfig = Field(default_factory=MonitoringConfig)
 
+    def to_settings_defaults(self) -> dict[str, str]:
+        """Convert startup/environment config into fallback defaults for persisted settings."""
+        return {
+            "subnet": self.discovery.default_subnet,
+            "discovery_interval_seconds": str(
+                max(1, int(round(self.discovery.interval_seconds)))
+            ),
+            "monitoring_interval_seconds": str(
+                max(1, int(round(self.monitoring.interval_seconds)))
+            ),
+            "offline_threshold": str(self.monitoring.offline_threshold),
+            "degraded_latency_ms": str(self.monitoring.degraded_latency_ms),
+            "degraded_packet_loss_pct": str(self.monitoring.degraded_packet_loss_pct),
+        }
+
     @classmethod
     def from_env(cls) -> Self:
         """Build runtime configuration from NETWATCH_* environment variables."""
@@ -106,6 +121,11 @@ class AppConfig(BaseModel):
             monitoring=MonitoringConfig(
                 interval_seconds=float(os.getenv("NETWATCH_MONITOR_INTERVAL", "30.0")),
                 arp_fallback=arp_fallback,
+                offline_threshold=int(os.getenv("NETWATCH_OFFLINE_THRESHOLD", "3")),
+                degraded_latency_ms=float(os.getenv("NETWATCH_DEGRADED_LATENCY_MS", "150.0")),
+                degraded_packet_loss_pct=float(
+                    os.getenv("NETWATCH_DEGRADED_PACKET_LOSS_PCT", "20.0")
+                ),
             ),
         )
 

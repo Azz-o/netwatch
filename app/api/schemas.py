@@ -17,6 +17,8 @@ class HealthResponse(BaseModel):
     discovery_scans_completed: int = 0
     monitoring_interval_seconds: float = 30.0
     discovery_interval_seconds: float = 300.0
+    monitoring_last_error: str | None = None
+    discovery_last_error: str | None = None
 
 
 class DeviceResponse(BaseModel):

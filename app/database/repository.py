@@ -1,4 +1,5 @@
 import ipaddress
+from collections.abc import Mapping
 from datetime import UTC, datetime
 
 from sqlalchemy import select
@@ -218,12 +219,20 @@ class NetWatchRepository:
         rows = self._session.scalars(select(SettingORM)).all()
         return {row.key: row.value for row in rows}
 
-    def get_settings(self) -> dict[str, str]:
+    def get_settings(self, *, defaults: Mapping[str, str] | None = None) -> dict[str, str]:
+        """Resolve effective settings: SQLite > environment defaults > app defaults."""
         merged = dict(DEFAULT_SETTINGS)
+        if defaults:
+            merged.update(defaults)
         merged.update(self.get_stored_settings())
         return merged
 
-    def update_settings(self, updates: dict[str, str]) -> dict[str, str]:
+    def update_settings(
+        self,
+        updates: dict[str, str],
+        *,
+        defaults: Mapping[str, str] | None = None,
+    ) -> dict[str, str]:
         now = datetime.now(UTC)
         for key, value in updates.items():
             existing = self._session.get(SettingORM, key)
@@ -233,5 +242,5 @@ class NetWatchRepository:
                 existing.value = str(value)
                 existing.updated_at = now
         self._session.commit()
-        return self.get_settings()
+        return self.get_settings(defaults=defaults)
 

@@ -28,6 +28,7 @@ class NetWatchRuntime:
     """Application-scoped service container attached to FastAPI app.state."""
 
     config: AppConfig
+    env_defaults: dict[str, str]
     engine: Engine
     session_factory: sessionmaker[Session]
     discovery_service: DiscoveryService
@@ -75,6 +76,7 @@ class NetWatchRuntime:
 
 def build_runtime(config: AppConfig) -> NetWatchRuntime:
     """Instantiate database, discovery, monitoring, and scheduler services."""
+    env_defaults = config.to_settings_defaults()
     engine = create_db_engine(config.database_url)
     init_db(engine)
     session_factory = create_session_factory(engine)
@@ -124,7 +126,7 @@ def build_runtime(config: AppConfig) -> NetWatchRuntime:
 
     def _load_subnet_sync() -> str:
         with session_factory() as session:
-            return NetWatchRepository(session).get_settings()["subnet"]
+            return NetWatchRepository(session).get_settings(defaults=env_defaults)["subnet"]
 
     def _persist_scan_sync(scan: ScanResult) -> None:
         with session_factory() as session:
@@ -160,6 +162,7 @@ def build_runtime(config: AppConfig) -> NetWatchRuntime:
 
     runtime = NetWatchRuntime(
         config=config,
+        env_defaults=env_defaults,
         engine=engine,
         session_factory=session_factory,
         discovery_service=discovery_service,

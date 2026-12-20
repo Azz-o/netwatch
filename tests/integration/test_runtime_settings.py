@@ -20,6 +20,7 @@ def _make_config(
     db_path: Path,
     *,
     enable_scheduler: bool = False,
+    subnet: str = "192.168.1.0/24",
     discovery_interval: float = 300.0,
     monitoring_interval: float = 30.0,
 ) -> AppConfig:
@@ -29,7 +30,10 @@ def _make_config(
         monitoring_mode="simulated",
         simulated_fixture_path="tests/fixtures/simulated_lan.json",
         enable_scheduler=enable_scheduler,
-        discovery=DiscoveryConfig(interval_seconds=discovery_interval),
+        discovery=DiscoveryConfig(
+            default_subnet=subnet,
+            interval_seconds=discovery_interval,
+        ),
         monitoring=MonitoringConfig(interval_seconds=monitoring_interval),
     )
 
@@ -54,6 +58,7 @@ class TestRuntimeSettingsWiring:
             assert resp.status_code == 200
 
             health = client.get("/api/health").json()
+            assert health["status"] == "ok"
             assert health["discovery_interval_seconds"] == 90.0
             assert health["monitoring_interval_seconds"] == 12.0
 
@@ -120,6 +125,75 @@ class TestRuntimeSettingsWiring:
             assert cfg.offline_threshold == 2
             assert cfg.degraded_latency_ms == 80.0
             assert cfg.degraded_packet_loss_pct == 15.0
+
+    def test_env_subnet_precedence_on_empty_db_and_sqlite_override(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        db_file = tmp_path / "env_precedence.db"
+
+        # Empty DB with non-default NETWATCH_SUBNET / intervals
+        app1 = create_app(
+            _make_config(
+                db_file,
+                enable_scheduler=False,
+                subnet="10.42.0.0/24",
+                discovery_interval=180.0,
+                monitoring_interval=20.0,
+            )
+        )
+        with TestClient(app1) as client1:
+            settings = client1.get("/api/settings").json()
+            assert settings["subnet"] == "10.42.0.0/24"
+            assert settings["discovery_interval_seconds"] == 180
+            assert settings["monitoring_interval_seconds"] == 20
+
+            # Manual scan with no explicit subnet must target env subnet (not 192.168.1.0/24)
+            scan = client1.post("/api/discovery/scan").json()
+            assert scan["subnet"] == "10.42.0.0/24"
+            assert scan["devices_found"] == 0
+
+            # Periodic DiscoveryScheduler must also target env subnet
+            scheduled_scan = asyncio.run(app1.state.runtime.discovery_scheduler.run_once())
+            assert scheduled_scan.subnet == "10.42.0.0/24"
+
+            # Updating an unrelated field must preserve the env subnet
+            partial = client1.put("/api/settings", json={"offline_threshold": 4}).json()
+            assert partial["subnet"] == "10.42.0.0/24"
+            assert partial["offline_threshold"] == 4
+
+            # Explicitly saving a subnet in SQLite takes highest precedence
+            saved = client1.put("/api/settings", json={"subnet": "172.16.10.0/24"}).json()
+            assert saved["subnet"] == "172.16.10.0/24"
+
+        # Restart with the same env subnet: saved SQLite value must win over env var
+        app2 = create_app(
+            _make_config(
+                db_file,
+                enable_scheduler=False,
+                subnet="10.42.0.0/24",
+            )
+        )
+        with TestClient(app2) as client2:
+            assert client2.get("/api/settings").json()["subnet"] == "172.16.10.0/24"
+            assert client2.post("/api/discovery/scan").json()["subnet"] == "172.16.10.0/24"
+
+    def test_health_reports_degraded_when_scheduler_records_error(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        app = create_app(_make_config(tmp_path / "health_err.db", enable_scheduler=False))
+        with TestClient(app) as client:
+            ok_health = client.get("/api/health").json()
+            assert ok_health["status"] == "ok"
+            assert ok_health["monitoring_last_error"] is None
+            assert ok_health["discovery_last_error"] is None
+
+            app.state.runtime.discovery_scheduler._last_error = "ARP interface eth0 down"
+            degraded = client.get("/api/health").json()
+            assert degraded["status"] == "degraded"
+            assert degraded["discovery_last_error"] == "ARP interface eth0 down"
+            assert degraded["monitoring_last_error"] is None
 
     def test_lifespan_runs_periodic_discovery_scheduler(self, tmp_path: Path) -> None:
         app = create_app(

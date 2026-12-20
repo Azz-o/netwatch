@@ -46,8 +46,11 @@ def _parse_mac_or_400(mac_address: str) -> str:
 
 @router.get("/health", response_model=HealthResponse)
 def get_health(runtime: RuntimeDep) -> HealthResponse:
+    monitoring_error = runtime.scheduler.last_error
+    discovery_error = runtime.discovery_scheduler.last_error
+    health_status = "degraded" if (monitoring_error or discovery_error) else "ok"
     return HealthResponse(
-        status="ok",
+        status=health_status,
         discovery_mode=runtime.config.discovery_mode,
         monitoring_mode=runtime.config.monitoring_mode,
         scheduler_running=runtime.scheduler.is_running,
@@ -56,6 +59,8 @@ def get_health(runtime: RuntimeDep) -> HealthResponse:
         discovery_scans_completed=runtime.discovery_scheduler.scans_completed,
         monitoring_interval_seconds=runtime.scheduler.interval_seconds,
         discovery_interval_seconds=runtime.discovery_scheduler.interval_seconds,
+        monitoring_last_error=monitoring_error,
+        discovery_last_error=discovery_error,
     )
 
 
@@ -188,8 +193,8 @@ def list_events(
 
 
 @router.get("/settings", response_model=SettingsResponse)
-def get_settings(session: DbSession) -> SettingsResponse:
-    raw = NetWatchRepository(session).get_settings()
+def get_settings(session: DbSession, runtime: RuntimeDep) -> SettingsResponse:
+    raw = NetWatchRepository(session).get_settings(defaults=runtime.env_defaults)
     return SettingsResponse.from_raw_dict(raw)
 
 
@@ -225,7 +230,10 @@ def update_settings(
         if value is not None:
             updates[field_name] = str(value)
 
-    updated = NetWatchRepository(session).update_settings(updates)
+    updated = NetWatchRepository(session).update_settings(
+        updates,
+        defaults=runtime.env_defaults,
+    )
     runtime.apply_settings(updates)
     return SettingsResponse.from_raw_dict(updated)
 
@@ -238,7 +246,9 @@ async def trigger_discovery_scan(
 ) -> TriggerScanResponse:
     req = payload or TriggerScanRequest()
     repo = NetWatchRepository(session)
-    target_subnet = req.subnet or repo.get_settings()["subnet"]
+    target_subnet = (
+        req.subnet or repo.get_settings(defaults=runtime.env_defaults)["subnet"]
+    )
 
     try:
         scan = await runtime.discovery_service.discover(

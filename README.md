@@ -1,7 +1,7 @@
 # NetWatch
 
 ![CI](https://github.com/Azz-o/netwatch/actions/workflows/ci.yml/badge.svg)
-![Release](https://img.shields.io/badge/release-v1.2.0-d94646)
+![Release](https://img.shields.io/badge/release-v1.2.1-d94646)
 ![Python](https://img.shields.io/badge/python-3.12-blue)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688)
 ![Docker](https://img.shields.io/badge/docker-multi--stage%20%7C%20ARM64-2496ED)
@@ -83,14 +83,14 @@ NetWatch was built, deployed, and verified live on a physical LAN running on Ras
 ## Quick Start (Development - Simulated LAN)
 
 ```bash
-git clone [https://github.com/Azz-o/netwatch.git](https://github.com/Azz-o/netwatch.git)
+git clone https://github.com/Azz-o/netwatch.git
 cd netwatch
 docker compose up --build
 ```
 
 Open **`http://127.0.0.1:8000`** for the dashboard, or **`http://127.0.0.1:8000/docs`** for the interactive OpenAPI documentation.
 
-Run the test suite (69 unit & integration tests) and linter inside Docker:
+Run the test suite (71 unit & integration tests) and linter inside Docker:
 
 ```bash
 docker compose run --rm netwatch pytest -v
@@ -110,7 +110,7 @@ docker compose run --rm netwatch python -m scripts.update_oui --merge
 Real Layer-2 ARP discovery and ICMP probing require host networking and `CAP_NET_RAW`. NetWatch runs as a non-root user (`uid 1000`) inside the production container with file capabilities granted to Python-no `privileged: true` required:
 
 ```bash
-git clone [https://github.com/Azz-o/netwatch.git](https://github.com/Azz-o/netwatch.git)
+git clone https://github.com/Azz-o/netwatch.git
 cd netwatch
 cp .env.example .env
 # Edit .env with your LAN subnet (e.g., 192.168.1.0/24) and interface (e.g., eth0 or wlan0)
@@ -122,7 +122,7 @@ Verify container health:
 
 ```bash
 docker compose -f docker-compose.prod.yml ps
-curl -s [http://127.0.0.1:8000/api/health](http://127.0.0.1:8000/api/health)
+curl -s http://127.0.0.1:8000/api/health
 ```
 
 See [docs/development.md](docs/development.md) for the full Raspberry Pi LAN validation checklist.
@@ -147,6 +147,11 @@ See [docs/development.md](docs/development.md) for the full Raspberry Pi LAN val
 ---
 
 ## Release History
+
+### `v1.2.1` — Deployment Reliability & Config Precedence
+* **Configuration Precedence (#5):** Enforced strict `SQLite > Environment (.env) > App Default` resolution so `NETWATCH_SUBNET`, `NETWATCH_MONITOR_INTERVAL`, and `NETWATCH_DISCOVERY_INTERVAL` apply consistently across `GET/PUT /api/settings`, manual scans, and `DiscoveryScheduler` on fresh databases.
+* **Health Error Visibility (#5):** `/api/health` now exposes `monitoring_last_error` and `discovery_last_error` and reports `status: degraded` when a background scheduler encounters an error.
+* **Repository Polish:** Verified plain shell URLs in `README.md` and compressed dashboard screenshots (~4.3 MB -> <600 KB).
 
 ### `v1.2.0` - Runtime Configuration, Probe Semantics & Hardware Docs
 * **Live Settings Wiring & Periodic Discovery (#1):** Hot-reloads `StateTracker` thresholds and `MonitoringScheduler` intervals on `PUT /api/settings`, hydrates persisted SQLite settings on startup, and introduces a managed `DiscoveryScheduler`.
