@@ -35,7 +35,7 @@ Rather than wrapping existing monitoring tools, NetWatch implements its Layer-2 
 ## Quick Start (Development - Simulated LAN)
 
 ```bash
-git clone [https://github.com/Azz-o/netwatch.git](https://github.com/Azz-o/netwatch.git)
+git clone https://github.com/Azz-o/netwatch.git
 cd netwatch
 docker compose up --build
 ```
@@ -72,7 +72,7 @@ Verify container health:
 
 ```bash
 docker compose -f docker-compose.prod.yml ps
-curl -s [http://127.0.0.1:8000/api/health](http://127.0.0.1:8000/api/health)
+curl -s http://127.0.0.1:8000/api/health
 ```
 
 See [docs/development.md](docs/development.md) for the full Raspberry Pi LAN validation checklist and [docs/architecture.md](docs/architecture.md) for system design details.
