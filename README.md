@@ -1,7 +1,7 @@
 # NetWatch
 
 ![CI](https://github.com/Azz-o/netwatch/actions/workflows/ci.yml/badge.svg)
-![Release](https://img.shields.io/badge/release-v1.2.1-d94646)
+![Release](https://img.shields.io/badge/release-v1.2.2-d94646)
 ![Python](https://img.shields.io/badge/python-3.12-blue)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688)
 ![Docker](https://img.shields.io/badge/docker-multi--stage%20%7C%20ARM64-2496ED)
@@ -90,7 +90,7 @@ docker compose up --build
 
 Open **`http://127.0.0.1:8000`** for the dashboard, or **`http://127.0.0.1:8000/docs`** for the interactive OpenAPI documentation.
 
-Run the test suite (71 unit & integration tests) and linter inside Docker:
+Run the test suite (77 unit & integration tests) and linter inside Docker:
 
 ```bash
 docker compose run --rm netwatch pytest -v
@@ -148,10 +148,16 @@ See [docs/development.md](docs/development.md) for the full Raspberry Pi LAN val
 
 ## Release History
 
+### `v1.2.2` — CI Fixes, Scheduler Resilience & Compressed Assets
+* **CI & Lint Fixes:** Resolved Ruff `RUF046` in `app/core/config.py` and restored the `MonitoringService` import in `app/monitoring/scheduler.py` (GitHub Actions run `50635537943` green).
+* **Scheduler Recovery:** Both schedulers now catch and log unexpected `Exception` instances (while letting `asyncio.CancelledError` propagate), retain `last_error` across failed persistence callbacks, and increment counters only after persistence succeeds.
+* **Stopped-Scheduler Health Check:** `GET /api/health` reports `status: degraded` if an enabled scheduler stops unexpectedly.
+* **Assets & Env Tests:** Compressed `docs/screenshots/*.jpg` to 264,173 bytes (~258 KiB total) and added direct `AppConfig.from_env()` tests with `monkeypatch`.
+
 ### `v1.2.1` — Deployment Reliability & Config Precedence
 * **Configuration Precedence (#5):** Enforced strict `SQLite > Environment (.env) > App Default` resolution so `NETWATCH_SUBNET`, `NETWATCH_MONITOR_INTERVAL`, and `NETWATCH_DISCOVERY_INTERVAL` apply consistently across `GET/PUT /api/settings`, manual scans, and `DiscoveryScheduler` on fresh databases.
 * **Health Error Visibility (#5):** `/api/health` now exposes `monitoring_last_error` and `discovery_last_error` and reports `status: degraded` when a background scheduler encounters an error.
-* **Repository Polish:** Verified plain shell URLs in `README.md` and compressed dashboard screenshots (~4.3 MB -> <600 KB).
+* **Repository Polish:** Verified plain shell URLs in `README.md`.
 
 ### `v1.2.0` - Runtime Configuration, Probe Semantics & Hardware Docs
 * **Live Settings Wiring & Periodic Discovery (#1):** Hot-reloads `StateTracker` thresholds and `MonitoringScheduler` intervals on `PUT /api/settings`, hydrates persisted SQLite settings on startup, and introduces a managed `DiscoveryScheduler`.
