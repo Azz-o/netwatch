@@ -207,11 +207,14 @@ class NetWatchRepository:
         )
         return list(self._session.scalars(stmt).all())
 
-    def get_settings(self) -> dict[str, str]:
+    def get_stored_settings(self) -> dict[str, str]:
+        """Return only settings explicitly persisted in SQLite."""
         rows = self._session.scalars(select(SettingORM)).all()
+        return {row.key: row.value for row in rows}
+
+    def get_settings(self) -> dict[str, str]:
         merged = dict(DEFAULT_SETTINGS)
-        for row in rows:
-            merged[row.key] = row.value
+        merged.update(self.get_stored_settings())
         return merged
 
     def update_settings(self, updates: dict[str, str]) -> dict[str, str]:

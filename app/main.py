@@ -23,9 +23,11 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         app.state.runtime = runtime
         if resolved_config.enable_scheduler:
             await runtime.scheduler.start()
+            await runtime.discovery_scheduler.start()
         try:
             yield
         finally:
+            await runtime.discovery_scheduler.stop()
             await runtime.scheduler.stop()
             runtime.engine.dispose()
 
@@ -35,7 +37,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
             "Self-hosted network discovery, availability monitoring, analytics, "
             "and event management - Pi-NOC Project 01."
         ),
-        version="1.1.0",
+        version="1.2.0",
         lifespan=lifespan,
     )
     application.include_router(api_router)
@@ -51,7 +53,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         return JSONResponse(
             {
                 "service": "NetWatch",
-                "version": "1.1.0",
+                "version": "1.2.0",
                 "docs": "/docs",
                 "health": "/api/health",
             }

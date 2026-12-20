@@ -15,7 +15,7 @@ CycleCallback = Callable[[MonitoringCycleResult], Awaitable[None] | None]
 
 
 class MonitoringScheduler:
-    """Runs MonitoringService cycles on a fixed interval without blocking the event loop."""
+    """Runs MonitoringService cycles on a configurable interval without blocking the event loop."""
 
     def __init__(
         self,
@@ -33,6 +33,7 @@ class MonitoringScheduler:
         self._on_cycle = on_cycle
 
         self._stop_event = asyncio.Event()
+        self._wake_event = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
         self._cycles_completed = 0
         self._last_result: MonitoringCycleResult | None = None
@@ -41,6 +42,10 @@ class MonitoringScheduler:
     @property
     def is_running(self) -> bool:
         return self._task is not None and not self._task.done()
+
+    @property
+    def interval_seconds(self) -> float:
+        return self._interval_seconds
 
     @property
     def cycles_completed(self) -> int:
@@ -53,6 +58,13 @@ class MonitoringScheduler:
     @property
     def last_error(self) -> str | None:
         return self._last_error
+
+    def update_interval(self, interval_seconds: float) -> None:
+        """Hot-reload the cycle interval and wake the sleep timer immediately."""
+        if interval_seconds <= 0:
+            raise ValueError("interval_seconds must be greater than zero.")
+        self._interval_seconds = interval_seconds
+        self._wake_event.set()
 
     async def _resolve_targets(self) -> Sequence[MonitorTarget]:
         supplied = self._target_supplier()
@@ -74,6 +86,27 @@ class MonitoringScheduler:
 
         return result
 
+    async def _wait_for_next_cycle(self) -> None:
+        stop_wait = asyncio.create_task(self._stop_event.wait())
+        wake_wait = asyncio.create_task(self._wake_event.wait())
+        try:
+            done, pending = await asyncio.wait(
+                {stop_wait, wake_wait},
+                timeout=self._interval_seconds,
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+            for task in pending:
+                task.cancel()
+            if pending:
+                await asyncio.gather(*pending, return_exceptions=True)
+            if wake_wait in done:
+                self._wake_event.clear()
+        except asyncio.CancelledError:
+            stop_wait.cancel()
+            wake_wait.cancel()
+            await asyncio.gather(stop_wait, wake_wait, return_exceptions=True)
+            raise
+
     async def _loop(self) -> None:
         while not self._stop_event.is_set():
             try:
@@ -83,19 +116,14 @@ class MonitoringScheduler:
             except (OSError, RuntimeError, TimeoutError, ValueError) as exc:
                 self._last_error = str(exc)
 
-            try:
-                await asyncio.wait_for(
-                    self._stop_event.wait(),
-                    timeout=self._interval_seconds,
-                )
-            except TimeoutError:
-                continue
+            await self._wait_for_next_cycle()
 
     async def start(self) -> None:
         """Start the background monitoring loop (idempotent if already running)."""
         if self.is_running:
             return
         self._stop_event.clear()
+        self._wake_event.clear()
         self._task = asyncio.create_task(self._loop(), name="netwatch-monitoring-scheduler")
 
     async def stop(self) -> None:

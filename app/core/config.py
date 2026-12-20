@@ -8,6 +8,7 @@ class DiscoveryConfig(BaseModel):
     """Configuration defaults and safety bounds for network discovery."""
 
     default_subnet: str = Field(default="192.168.1.0/24")
+    interval_seconds: float = Field(default=300.0, ge=0.05, le=86400.0)
     min_prefix_length: int = Field(
         default=20,
         ge=8,
@@ -100,6 +101,7 @@ class AppConfig(BaseModel):
             enable_scheduler=enable_scheduler,
             discovery=DiscoveryConfig(
                 default_subnet=os.getenv("NETWATCH_SUBNET", "192.168.1.0/24"),
+                interval_seconds=float(os.getenv("NETWATCH_DISCOVERY_INTERVAL", "300.0")),
             ),
             monitoring=MonitoringConfig(
                 interval_seconds=float(os.getenv("NETWATCH_MONITOR_INTERVAL", "30.0")),

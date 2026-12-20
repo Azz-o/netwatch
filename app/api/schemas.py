@@ -13,6 +13,10 @@ class HealthResponse(BaseModel):
     monitoring_mode: str
     scheduler_running: bool
     cycles_completed: int
+    discovery_scheduler_running: bool = False
+    discovery_scans_completed: int = 0
+    monitoring_interval_seconds: float = 30.0
+    discovery_interval_seconds: float = 300.0
 
 
 class DeviceResponse(BaseModel):

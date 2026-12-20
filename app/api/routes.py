@@ -52,6 +52,10 @@ def get_health(runtime: RuntimeDep) -> HealthResponse:
         monitoring_mode=runtime.config.monitoring_mode,
         scheduler_running=runtime.scheduler.is_running,
         cycles_completed=runtime.scheduler.cycles_completed,
+        discovery_scheduler_running=runtime.discovery_scheduler.is_running,
+        discovery_scans_completed=runtime.discovery_scheduler.scans_completed,
+        monitoring_interval_seconds=runtime.scheduler.interval_seconds,
+        discovery_interval_seconds=runtime.discovery_scheduler.interval_seconds,
     )
 
 
@@ -222,6 +226,7 @@ def update_settings(
             updates[field_name] = str(value)
 
     updated = NetWatchRepository(session).update_settings(updates)
+    runtime.apply_settings(updates)
     return SettingsResponse.from_raw_dict(updated)
 
 

@@ -64,8 +64,17 @@ class MonitoringService:
         self._semaphore = asyncio.Semaphore(self._config.max_concurrency)
 
     @property
+    def config(self) -> MonitoringConfig:
+        return self._config
+
+    @property
     def tracker(self) -> StateTracker:
         return self._tracker
+
+    def update_config(self, config: MonitoringConfig) -> None:
+        """Hot-reload monitoring thresholds on both the service and its StateTracker."""
+        self._config = config
+        self._tracker.update_config(config)
 
     async def _probe_with_limit(self, target: MonitorTarget) -> ProbeResult:
         async with self._semaphore:

@@ -15,6 +15,14 @@ class StateTracker:
         self._config = config or MonitoringConfig()
         self._states: dict[str, DeviceMonitorState] = {}
 
+    @property
+    def config(self) -> MonitoringConfig:
+        return self._config
+
+    def update_config(self, config: MonitoringConfig) -> None:
+        """Hot-reload monitoring thresholds without resetting tracked device history."""
+        self._config = config
+
     def get_state(self, mac_address: str) -> DeviceMonitorState | None:
         state = self._states.get(normalize_mac(mac_address))
         return state.model_copy() if state is not None else None
