@@ -29,6 +29,13 @@ class MonitoringConfig(BaseModel):
     interval_seconds: float = Field(default=30.0, ge=0.05, le=3600.0)
     ping_count: int = Field(default=3, ge=1, le=10)
     ping_timeout_seconds: float = Field(default=1.0, gt=0.0, le=10.0)
+    arp_fallback: bool = Field(
+        default=True,
+        description=(
+            "Fall back to a Layer-2 ARP probe when ICMP receives no reply "
+            "(handles hosts with ICMP blocked by firewall)."
+        ),
+    )
     offline_threshold: int = Field(
         default=3,
         ge=1,
@@ -76,6 +83,11 @@ class AppConfig(BaseModel):
             "true",
             "yes",
         }
+        arp_fallback = os.getenv("NETWATCH_ARP_FALLBACK", "true").lower() in {
+            "1",
+            "true",
+            "yes",
+        }
         return cls(
             database_url=os.getenv("NETWATCH_DB_URL", "sqlite:///data/netwatch.db"),
             discovery_mode="arp" if discovery_mode == "arp" else "simulated",
@@ -91,6 +103,7 @@ class AppConfig(BaseModel):
             ),
             monitoring=MonitoringConfig(
                 interval_seconds=float(os.getenv("NETWATCH_MONITOR_INTERVAL", "30.0")),
+                arp_fallback=arp_fallback,
             ),
         )
 

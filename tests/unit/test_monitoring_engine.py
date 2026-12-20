@@ -76,6 +76,94 @@ class TestIcmpProbeProvider:
         assert result.packet_loss_pct == 100.0
         assert result.avg_rtt_ms is None
 
+    async def test_arp_fallback_recovers_firewalled_lan_host(self) -> None:
+        arp_called_with: list[tuple[str, float, str | None]] = []
+
+        async def blocked_ping(*_args: object) -> SimpleNamespace:
+            return SimpleNamespace(
+                is_alive=False,
+                packets_sent=3,
+                packets_received=0,
+                packet_loss=1.0,
+                min_rtt=0.0,
+                avg_rtt=0.0,
+                max_rtt=0.0,
+            )
+
+        async def fake_arp_probe(
+            ip: str, timeout: float, iface: str | None
+        ) -> float | None:
+            arp_called_with.append((ip, timeout, iface))
+            return 3.45
+
+        provider = IcmpProbeProvider(
+            timeout_seconds=1.0,
+            arp_fallback=True,
+            interface="eth0",
+            ping_runner=blocked_ping,
+            arp_probe_runner=fake_arp_probe,
+        )
+        assert provider.name == "icmp+arp"
+
+        target = MonitorTarget(mac_address="f4:4e:b4:2c:47:69", ip_address="192.168.1.176")
+        result = await provider.probe(target)
+
+        assert arp_called_with == [("192.168.1.176", 1.0, "eth0")]
+        assert result.is_reachable is True
+        assert result.packet_loss_pct == 0.0
+        assert result.avg_rtt_ms == 3.45
+
+    async def test_arp_fallback_skipped_when_icmp_succeeds_and_fails_when_offline(self) -> None:
+        arp_calls = 0
+
+        async def alive_ping(*_args: object) -> SimpleNamespace:
+            return SimpleNamespace(
+                is_alive=True,
+                packets_sent=3,
+                packets_received=3,
+                packet_loss=0.0,
+                min_rtt=1.2,
+                avg_rtt=1.5,
+                max_rtt=1.9,
+            )
+
+        async def dead_ping(*_args: object) -> SimpleNamespace:
+            return SimpleNamespace(
+                is_alive=False,
+                packets_sent=3,
+                packets_received=0,
+                packet_loss=1.0,
+                min_rtt=0.0,
+                avg_rtt=0.0,
+                max_rtt=0.0,
+            )
+
+        async def no_reply_arp(*_args: object) -> float | None:
+            nonlocal arp_calls
+            arp_calls += 1
+            return None
+
+        target = MonitorTarget(mac_address="f4:4e:b4:2c:47:69", ip_address="192.168.1.176")
+
+        alive_provider = IcmpProbeProvider(
+            arp_fallback=True,
+            ping_runner=alive_ping,
+            arp_probe_runner=no_reply_arp,
+        )
+        ok_result = await alive_provider.probe(target)
+        assert ok_result.is_reachable is True
+        assert arp_calls == 0
+
+        offline_provider = IcmpProbeProvider(
+            arp_fallback=True,
+            ping_runner=dead_ping,
+            arp_probe_runner=no_reply_arp,
+        )
+        offline_result = await offline_provider.probe(target)
+        assert offline_result.is_reachable is False
+        assert offline_result.avg_rtt_ms is None
+        assert arp_calls == 1
+
     async def test_raises_permission_error_on_socket_denial(self) -> None:
         async def denied_ping(*_args: object) -> SimpleNamespace:
             raise SocketPermissionError(privileged=True)
@@ -101,7 +189,6 @@ class TestIcmpProbeProvider:
 class TestMonitoringServiceConcurrency:
     async def test_probes_sixty_targets_concurrently_without_blocking(self) -> None:
         targets = _make_targets(60)
-        # 60 targets x 0.04s would take 2.4s sequentially; concurrently at max=60 it takes ~0.04s
         provider = SimulatedProbeProvider(probe_delay_seconds=0.04)
         config = MonitoringConfig(max_concurrency=60)
         service = MonitoringService(provider=provider, config=config)
@@ -159,7 +246,6 @@ class TestMonitoringServiceConcurrency:
             DeviceStatus.OFFLINE,
             DeviceStatus.ONLINE,
         ]
-        # ESP32 dropped only 1 check: transitions UNKNOWN -> ONLINE and never flaps OFFLINE
         assert esp_transitions == [DeviceStatus.ONLINE]
 
 
@@ -196,7 +282,6 @@ class TestMonitoringScheduler:
         assert scheduler.last_result is not None
         assert scheduler.last_error is None
 
-        # Confirm zero orphaned scheduler tasks remain
         remaining_tasks = {task for task in asyncio.all_tasks() if not task.done()}
         assert remaining_tasks == baseline_tasks
 

@@ -56,6 +56,8 @@ def build_runtime(config: AppConfig) -> NetWatchRuntime:
         probe_provider = IcmpProbeProvider(
             ping_count=config.monitoring.ping_count,
             timeout_seconds=config.monitoring.ping_timeout_seconds,
+            arp_fallback=config.monitoring.arp_fallback,
+            interface=config.arp_interface,
         )
     else:
         probe_provider = SimulatedProbeProvider()
