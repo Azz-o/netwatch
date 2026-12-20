@@ -12,6 +12,16 @@ Rather than wrapping existing monitoring tools, NetWatch implements its Layer-2 
 
 ---
 
+## Dashboard Preview (Live Raspberry Pi ARM64 â€” Sanitized IPs/MACs)
+
+![NetWatch Network Overview](docs/screenshots/overview.jpg)
+
+| Device Inventory (`ICMP` / `ARP` & `RAND` MAC detection) | Monitoring & Analytics (Chart.js) |
+| :---: | :---: |
+| ![Device Inventory](docs/screenshots/inventory.jpg) | ![Monitoring Analytics](docs/screenshots/monitoring.jpg) |
+
+---
+
 ## System Architecture
 
 ```mermaid
@@ -22,8 +32,8 @@ flowchart TB
         DS["DiscoveryScheduler & DiscoveryService<br/>(Scapy ARP + Local Self-Discovery / Simulated)"]
         MS["MonitoringScheduler & MonitoringService<br/>(Async icmplib + Bounded ARP Fallback / Simulated)"]
         ST["StateTracker<br/>(Hysteresis: online / degraded / offline)"]
-        DB[("SQLite WAL Mode<br/>devices ú check_results ú events ú settings")]
-        API["FastAPI REST API<br/>(Live Settings Hot-Reload ú Analytics ú Events)"]
+        DB[("SQLite WAL Mode<br/>devices Â· check_results Â· events Â· settings")]
+        API["FastAPI REST API<br/>(Live Settings Hot-Reload Â· Analytics Â· Events)"]
         UI["Responsive NOC Dashboard<br/>(Vanilla JS + Chart.js)"]
     end
 
